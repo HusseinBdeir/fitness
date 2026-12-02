@@ -18,11 +18,12 @@ ORIGIN_URL = "https://fitness.husseinbdeir.workers.dev"
 
 
 def read_cloud_key():
-    html = open(INDEX_HTML, "r", encoding="utf-8").read()
-    m = re.search(r'_CLOUD_CFG\s*=\s*\{[^}]*?k\s*:\s*"([A-Za-z0-9+/=]+)"', html)
-    if not m:
-        raise RuntimeError("Could not locate _CLOUD_CFG.k in fitness/index.html")
-    return base64.b64decode(m.group(1)).decode("utf-8").strip()
+    key = os.environ.get("FITNESS_KEY", "").strip()
+    if not key:
+        raise RuntimeError(
+            "FITNESS_KEY environment variable is required to rebuild Sync-Apple-Health.shortcut (never stored in repo)."
+        )
+    return key
 
 
 def comment_action(text):

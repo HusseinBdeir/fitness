@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=14.9">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=14.9">
-<link rel="apple-touch-icon" href="icon-180.png?v=14.9">
+<link rel="manifest" href="manifest.json?v=15.0">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.0">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.0">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -728,7 +728,8 @@ function notifPerm(){
 }
 async function callCloudPush(body){
   if(typeof window==="undefined"||typeof window.fetch!=="function") return null;
-  const url=atob(_CLOUD_CFG.u), key=atob(_CLOUD_CFG.k);
+  const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
+  if(!url||!key) return null;
   const res=await window.fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(Object.assign({key},body))});
   if(!res.ok) throw new Error("HTTP "+res.status);
   return await res.json();
@@ -1163,19 +1164,41 @@ function renderNotifCard(){
 }
 
 /* ---------- Standalone Website / PWA Cloud Sync (THEO Edge relay store, fitness namespace) ---------- */
-const _CLOUD_CFG = { u: "aHR0cHM6Ly90aGVvLWVkZ2UtcmVsYXkuaHVzc2VpbmJkZWlyLndvcmtlcnMuZGV2L3N0b3JlL2ZpdG5lc3M=", k: "YWZkMjE4YzdjZjk1NWM4OGMyOGIzM2Q3NjNhODEyOWFkYzAzOTJhZGRjOTUxMjA5" };
+const _CLOUD_CFG = {
+  u: "aHR0cHM6Ly90aGVvLWVkZ2UtcmVsYXkuaHVzc2VpbmJkZWlyLndvcmtlcnMuZGV2L3N0b3JlL2ZpdG5lc3M=",
+  pairUrl: "https://theo-edge-relay.husseinbdeir.workers.dev/pair/totp-claim"
+};
+const FITNESS_CLOUD_KEY_LS = "ubp.cloud_key";
+function getFitnessCloudUrl(){ try{ return atob(_CLOUD_CFG.u); }catch(e){ return ""; } }
+function getFitnessCloudKey(){
+  try{
+    const v=localStorage.getItem(FITNESS_CLOUD_KEY_LS);
+    return typeof v==="string" ? v.trim() : "";
+  }catch(e){ return ""; }
+}
+function isValidFitnessCloudKey(k){
+  return typeof k==="string" && k.trim().length>=16 && k.trim().length<=256 && !/\s/.test(k.trim());
+}
+function setFitnessCloudKey(k){
+  const clean=String(k||"").trim();
+  if(!isValidFitnessCloudKey(clean)) return false;
+  try{ localStorage.setItem(FITNESS_CLOUD_KEY_LS, clean); }catch(e){}
+  return true;
+}
+function clearFitnessCloudKey(){
+  try{ localStorage.removeItem(FITNESS_CLOUD_KEY_LS); }catch(e){}
+}
 function mirrorToHttpCloud(patch){
   if(typeof window==="undefined"||typeof window.fetch!=="function"||!patch||!Object.keys(patch).length) return;
   try{
-    const url=atob(_CLOUD_CFG.u), key=atob(_CLOUD_CFG.k);
+    const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
     if(!url||!key) return;
     window.fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({key,op:"patch",patch})}).catch(()=>{});
   }catch(e){}
 }
 function createHttpDb(){
   if(typeof window==="undefined"||typeof window.fetch!=="function") return null;
-  let url="", key="";
-  try{ url=atob(_CLOUD_CFG.u); key=atob(_CLOUD_CFG.k); }catch(e){ return null; }
+  const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
   if(!url||!key) return null;
   const docs=new Map(), subs=new Map();
   let initErr=null, initPromise=null;
@@ -1262,7 +1285,7 @@ function createHttpDb(){
 
 const CF_FITNESS_ORIGIN = "https://fitness.husseinbdeir.workers.dev";
 const CF_FITNESS_MIGRATE_URL = CF_FITNESS_ORIGIN + "/";
-const UBP_MIGRATE_KEY_RE = /^ubp\.(profile|profiles|theme|[a-z0-9-]{1,40}\.(plan|sessions|pending|draft|hsync|notifs|checked_notifs))$/;
+const UBP_MIGRATE_KEY_RE = /^ubp\.(profile|profiles|theme|cloud_key|[a-z0-9-]{1,40}\.(plan|sessions|pending|draft|hsync|notifs|checked_notifs))$/;
 function isOldGithubOrigin(){
   try{ return typeof location!=="undefined" && location.hostname==="husseinbdeir.github.io"; }catch(e){ return false; }
 }
@@ -1283,6 +1306,19 @@ function decodeB64uJson(b64u){
 function captureAndApplyHashMigration(){
   if(typeof window==="undefined" || typeof location==="undefined") return null;
   const h=String(location.hash||"");
+  if(h.startsWith("#pair_fitness=")){
+    let rawPairKey="";
+    try{ rawPairKey=decodeURIComponent(h.slice(14)).trim(); }catch(e){ rawPairKey=""; }
+    try{
+      if(window.history && window.history.replaceState) window.history.replaceState(null,"",location.pathname+location.search);
+      else location.hash="";
+    }catch(e){}
+    if(isValidFitnessCloudKey(rawPairKey)){
+      setFitnessCloudKey(rawPairKey);
+      return {ok:true,paired:true,importedKeys:[FITNESS_CLOUD_KEY_LS]};
+    }
+    return {ok:false,reason:"pair_key"};
+  }
   if(!h.startsWith("#migrate=")) return null;
   const rawToken=h.slice(9);
   try{
@@ -1309,6 +1345,11 @@ function captureAndApplyHashMigration(){
       if(k==="ubp.profile"){
         if(typeof v==="string" && PID_RE.test(v) && localStorage.getItem(k)===null){
           lsSet(k,v);
+          importedKeys.push(k);
+        }
+      }else if(k==="ubp.cloud_key"){
+        if(isValidFitnessCloudKey(v) && localStorage.getItem(k)===null){
+          localStorage.setItem(k, String(v).trim());
           importedKeys.push(k);
         }
       }else if(k==="ubp.theme"){
@@ -1478,6 +1519,51 @@ function renderMigrationCard(){
       '<div class="row">'+(!pushOn?'<button class="btn sm" data-act="pushon">Re-enable Push</button>':'')+'<a class="btn sm sec" href="https://theo.husseinbdeir.workers.dev/assets/Sync-Apple-Health.shortcut" target="_blank" rel="noopener external" data-act="hinstallsc">Update Health Shortcut</a><button class="btn sm ghost" data-act="migdismiss">Dismiss</button></div></div>';
   }
   return '';
+}
+
+async function connectCloudStoreNow(){
+  if(typeof window==="undefined"||typeof window.fetch!=="function") return false;
+  const db=createHttpDb();
+  if(!db){ state.db=null; state.mode="local"; setStatus(); render(); return false; }
+  state.db=db; state.mode="cloud"; setStatus();
+  await retireOldPushDevice(db);
+  db.collection("profiles").onSnapshot(s=>{ const cloud=s.docs.map(d=>Object.assign({id:d.id},d.data())); const ids=new Set(cloud.map(p=>p.id)); state.profiles.forEach(p=>{ if(!ids.has(p.id)&&p.local) cloud.push(p); }); state.profiles=cloud.sort(byName); lsSet(LS.profiles,state.profiles); if(db._http&&!state.login.pid&&state.profiles.length===1) state.login.pid=state.profiles[0].id; if(!db._http&&cloud.length){ const mp={}; cloud.forEach(p=>{ mp["profiles/"+p.id]={name:p.name,pinHash:p.pinHash||null,created:p.created||new Date().toISOString()}; }); mirrorToHttpCloud(mp); } render(); }, e=>{ cloudReadFailed(db); });
+  if(state.profile) await attachCloud();
+  return true;
+}
+
+let fitPairBusy=false;
+async function claimFitnessPairCode(rawCode){
+  if(fitPairBusy) return false;
+  const digits=String(rawCode||"").replace(/\D+/g,"");
+  if(digits.length!==6){
+    toast("Enter the 6-digit Fitness code from Authenticator");
+    return false;
+  }
+  if(typeof window==="undefined"||typeof window.fetch!=="function") return false;
+  fitPairBusy=true;
+  try{
+    const res=await window.fetch(_CLOUD_CFG.pairUrl,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({app:"fitness",code:digits})
+    });
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data||!data.ok||!isValidFitnessCloudKey(data.fitnessKey||"")){
+      toast((data&&data.error)||"Invalid or expired 6-digit Fitness code");
+      return false;
+    }
+    setFitnessCloudKey(data.fitnessKey);
+    await connectCloudStoreNow();
+    render();
+    toast("Cloud Sync paired via Authenticator");
+    return true;
+  }catch(e){
+    toast("Could not reach relay — check internet connection");
+    return false;
+  }finally{
+    fitPairBusy=false;
+  }
 }
 
 async function initStore(){
@@ -3348,6 +3434,14 @@ function renderHeader(){ const p=curProfile(), who=document.getElementById("who"
   if(nav) nav.hidden=!state.profile; if(who){ who.hidden=!state.profile; who.textContent=p?p.name:"Switch"; }
   if(bl) bl.textContent=state.profile?((p?p.name:"")+", "+(TRACK_NAMES[state.plan.track]||"")):"Two sessions a week, every week";
   try{ loadNotifLedger(); updateFitnessAppBadge(); if(state.notifOpen) renderNotifSheet(); }catch(e){} }
+function renderFitnessPairCard(){
+  if(getFitnessCloudKey()) return "";
+  return '<div class="card stack" id="fitPairCard"><div class="row between"><span class="eyebrow">Pair Cloud Sync</span><span class="chip">Authenticator</span></div>'+
+    '<p class="small muted">Enter the 6-digit <strong>Fitness</strong> code from Authenticator (or 10m THEO PC code) to sync sessions &amp; health across devices. Local training logs stay safe on this device.</p>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="fitPairCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" aria-label="6-digit Fitness pairing code" style="flex:1;min-width:110px;letter-spacing:.14em;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk)">'+
+    '<button type="button" class="btn sm sec" data-act="fitpairpaste">Paste</button>'+
+    '<button type="button" class="btn sm" data-act="fitpairsubmit">Pair</button></div></div>';
+}
 /* --- Who is training (no profile open) --- */
 function renderLogin(){
   const L=state.login, ps=state.profiles;
@@ -3356,8 +3450,8 @@ function renderLogin(){
     pinBox='<div class="card stack" id="pinbox"><span class="eyebrow">'+esc(p.name)+'</span>'+(need?'<label class="f">PIN<input type="text" class="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="lpin" data-l="pin" value="'+esc(L.pin)+'" placeholder="Your PIN"></label>':'<p class="small muted">No PIN needed.</p>')+'<div class="row"><button class="btn" data-act="open">Open</button><button class="btn ghost" data-act="pickno">Back</button></div></div>'; } }
   const sportOpts = selKey => Object.keys(SPORT_CATALOG).filter(k=>k!=="sport").map(k=>'<option value="'+k+'"'+(selKey===k?" selected":"")+'>'+esc(SPORT_CATALOG[k].n)+'</option>').join("");
   const add=L.add?'<div class="card stack"><span class="eyebrow">New person &middot; Digital Personal Trainer Setup</span><div class="grid2"><label class="f">Name<input type="text" id="lname" data-l="name" value="'+esc(L.name||"")+'" maxlength="40" autocomplete="off" autocapitalize="words"></label><label class="f">Bodyweight (kg)<input type="number" inputmode="decimal" id="lbw" data-l="bw" value="'+esc(L.bw||"")+'" placeholder="e.g. 80"></label></div><div class="grid2"><label class="f">Where do you train?<select id="lwhere" data-l="where">'+selOpts(TRACK_NAMES,L.where||"gym")+'</select></label><label class="f">Goal<select id="lgoal" data-l="goal">'+selOpts(GOALS,L.goal||"gain")+'</select></label></div><div class="grid2"><label class="f">Experience level<select id="lexp" data-l="exp"><option value="1"'+(String(L.exp)==="1"?" selected":"")+'>Beginner (guided starter plan)</option><option value="2"'+(String(L.exp||"2")==="2"?" selected":"")+'>Intermediate (standard progression)</option><option value="3"'+(String(L.exp)==="3"?" selected":"")+'>Advanced (high load &amp; skill)</option></select></label><label class="f">Upper sessions a week<select id="lups" data-l="ups"><option value="2"'+(String(L.ups)!=="3"?" selected":"")+'>2 (A and B)</option><option value="3"'+(String(L.ups)==="3"?" selected":"")+'>3 (A, B, A)</option></select></label></div><label class="f inl"><input type="checkbox" id="llegs" data-l="legs"'+(L.legs?" checked":"")+'> Add a dedicated Legs day</label><div class="grid2"><label class="f">Primary sport / cardio type<select id="ls1" data-l="s1">'+sportOpts(L.s1||"football")+'</select></label><label class="f">Secondary sport / activity<select id="ls2" data-l="s2">'+sportOpts(L.s2||"padel")+'</select></label></div><label class="f">Primary sport / Football days, if any (leave blank for Lifting Only)'+dayPick("fb",L.fb)+'</label><label class="f">Secondary sport / Padel or other sport days, if any'+dayPick("sp",L.sp)+'</label><p class="small muted">The lifting days are placed around the sport days, with a day between upper sessions. Calisthenics means bodyweight and a pull-up bar, no dumbbells. Everything can be changed later in Plan.</p><label class="f">PIN, optional (4 to 6 digits)<input type="text" class="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="lnewpin" data-l="newpin" value="'+esc(L.newpin||"")+'" placeholder="Leave empty for no PIN"></label><p class="small muted">The PIN only stops someone else on this link opening your log by accident. It is not a password.</p><div class="row"><button class="btn" data-act="create">Create and open</button><button class="btn ghost" data-act="addno">Cancel</button></div></div>':'<div class="row"><button class="btn sec" data-act="addyes">+ Add a person</button></div>';
-  const note=state.mode==="local"?" This browser is not signed in to the cloud, so everything stays on this device.":(state.mode==="cloud"&&state.user.canWrite===false?" This link lets you view the cloud but not save to it, so your log stays on this device.":"");
-  return renderMigrationCard()+'<div class="card hero stack"><span class="eyebrow">Who is training?</span><h2>Pick your name</h2><p class="muted">Each person has their own log, plan and recommendations.'+esc(note)+'</p></div>'+installCard()+'<div class="card stack">'+cards+add+'</div>'+pinBox;
+  const note=state.mode==="local"?" This browser is operating offline-first on this device. Pair Cloud Sync below whenever ready.":(state.mode==="cloud"&&state.user.canWrite===false?" This link lets you view the cloud but not save to it, so your log stays on this device.":"");
+  return renderMigrationCard()+renderFitnessPairCard()+'<div class="card hero stack"><span class="eyebrow">Who is training?</span><h2>Pick your name</h2><p class="muted">Each person has their own log, plan and recommendations.'+esc(note)+'</p></div>'+installCard()+'<div class="card stack">'+cards+add+'</div>'+pinBox;
 }
 /* Install hint: Chrome / Edge hand us beforeinstallprompt; iPhone Safari gets the Share -> Add to Home Screen line. Hidden once installed or dismissed. */
 let installEvt=null; if(typeof window!=="undefined"&&window.addEventListener) window.addEventListener("beforeinstallprompt",e=>{ try{ e.preventDefault(); }catch(x){} installEvt=e; if(!state.profile) render(); });
@@ -3865,7 +3959,11 @@ function bindSparks(){ const tip=document.getElementById("tip"); view.querySelec
 /* --- Plan tab --- */
 
 function renderBackupCard(){
-  return '<div class="card stack"><span class="eyebrow">Data Ownership &amp; Backup</span><p class="small muted">Export your complete training log and custom plan as JSON or CSV anytime.</p><div class="row"><button class="btn sm sec" data-act="expjson">Download JSON Backup</button><button class="btn sm ghost" data-act="expcsv">Copy CSV Summary</button></div></div>';
+  const cloudPaired = !!getFitnessCloudKey();
+  const pairSection = cloudPaired
+    ? '<div class="row between" style="margin-top:4px"><span class="chip good">Cloud Sync: Paired</span><button class="btn sm ghost" data-act="fitunpair">Unpair Cloud Sync</button></div>'
+    : '';
+  return renderFitnessPairCard()+'<div class="card stack"><span class="eyebrow">Data Ownership &amp; Backup</span><p class="small muted">Export your complete training log and custom plan as JSON or CSV anytime.</p><div class="row"><button class="btn sm sec" data-act="expjson">Download JSON Backup</button><button class="btn sm ghost" data-act="expcsv">Copy CSV Summary</button></div>'+pairSection+'</div>';
 }
 
 function renderPlan(){
@@ -4340,14 +4438,42 @@ view.addEventListener("click",async e=>{ const b=e.target.closest("[data-act]");
   else if(a==="hpreset"){
     await syncAppleHealthNow({fromButton:true});
   }
+  else if(a==="fitpairsubmit"){
+    const inp=document.getElementById("fitPairCodeInput");
+    await claimFitnessPairCode(inp?inp.value:"");
+  }
+  else if(a==="fitpairpaste"){
+    let clip="";
+    try{ if(navigator.clipboard&&navigator.clipboard.readText) clip=String(await navigator.clipboard.readText()||"").trim(); }catch(e){}
+    const inp=document.getElementById("fitPairCodeInput");
+    const digits=clip.replace(/\D+/g,"");
+    if(digits.length===6&&/^[\d\s-]+$/.test(clip)){
+      if(inp) inp.value=digits;
+      await claimFitnessPairCode(digits);
+    }else{
+      if(inp&&inp.focus) inp.focus();
+      toast(clip?"Clipboard does not contain a 6-digit code":"Paste your 6-digit Fitness code");
+    }
+  }
+  else if(a==="fitunpair"){
+    clearFitnessCloudKey();
+    if(state.unsub&&state.unsub.length){ state.unsub.forEach(u=>{ try{ u(); }catch(x){} }); state.unsub=[]; }
+    state.db=null;
+    state.mode="local";
+    setStatus();
+    render();
+    toast("Cloud Sync unpaired (local workouts preserved)");
+  }
   else if(a==="hcopycfg"){
+    const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
+    if(!url||!key){ toast("Pair Cloud Sync first before copying Apple Health POST config."); return; }
     const th=effectiveHealth(isoToday());
     const cfg={
-      url:atob(_CLOUD_CFG.u),
+      url,
       method:"POST",
       headers:{"Content-Type":"text/plain;charset=UTF-8"},
       body:{
-        key:atob(_CLOUD_CFG.k),
+        key,
         op:"patch",
         patch:{
           ["profiles/"+(state.profile||"hussein")+"/health/latest"]:{
@@ -4389,12 +4515,18 @@ view.addEventListener("change",e=>{ if(!state.profile){ onLoginInput(e); return;
     savePlan(); if(!state.healthSyncModal) render(); return;
   } if(formOpen()) onFormInput(e); if(formOpen()&&e.target.id==="addex"&&e.target.value){ const k=e.target.value; const last=lastLogOf(k); const ne={ex:k,name:EX[k].n,unit:EX[k].eq==="body"?"reps":"kg",side:false,feel:"",sets:[],next:"",target:"8-12",sug:null}; const rec=recommend(ne,planItemFor(ne,state.form.track,state.form.session),state.form); ne.sets=Array.from({length:rec.sets},(_,i)=>{ const p=rec.per[i]||{}; return {w:(rec.loaded&&p.w!=null)?p.w:"",r:"",auto:true}; }); state.form.exercises.push(ne); render(); } });
 function onLoginInput(e){ const t=e.target, l=t.dataset&&t.dataset.l; if(!l) return; if(t.dataset.day){ const a=(state.login[l]||[]).filter(d=>d!==t.dataset.day); if(t.checked) a.push(t.dataset.day); state.login[l]=DAYS.filter(d=>a.includes(d)); const lab=t.closest("label"); if(lab) lab.classList.toggle("on",t.checked); } else state.login[l]=t.type==="checkbox"?t.checked:t.value; }
-view.addEventListener("input",e=>{ if(!state.profile){ onLoginInput(e); return; } if(formOpen()){ onFormInput(e); return; } if(state.tab==="log"&&(e.target.id==="rmw"||e.target.id==="rmr")){ state.rmCalc=state.rmCalc||{w:60,r:8}; state.rmCalc[e.target.id==="rmw"?"w":"r"]=+e.target.value||0; const g=document.getElementById("rmgrid"); if(g) g.innerHTML=rmGridHtml(); return; }
+view.addEventListener("input",e=>{
+  if(e.target&&e.target.id==="fitPairCodeInput"){
+    const val=String(e.target.value||"").trim(), d=val.replace(/\D+/g,"");
+    if(d.length===6&&/^[\d\s-]+$/.test(val)) claimFitnessPairCode(d);
+    return;
+  }
+  if(!state.profile){ onLoginInput(e); return; } if(formOpen()){ onFormInput(e); return; } if(state.tab==="log"&&(e.target.id==="rmw"||e.target.id==="rmr")){ state.rmCalc=state.rmCalc||{w:60,r:8}; state.rmCalc[e.target.id==="rmw"?"w":"r"]=+e.target.value||0; const g=document.getElementById("rmgrid"); if(g) g.innerHTML=rmGridHtml(); return; }
   if(e.target&&e.target.dataset&&e.target.dataset.hf){ const k=e.target.dataset.hf, v=numOrEmpty(e.target.value, k==="steps"||k==="rhr"||k==="hrv"||k==="activeKcal"?0:1); const today=isoToday(), h=todayHealth(today); h[k]=v; h.syncedAt=new Date().toISOString(); h.source="Manual"; const bw=+state.plan.bodyweight||85, doneSess=(state.sessions||[]).filter(s=>s.date===today), sessK=doneSess.reduce((a,s)=>a+estimateSessionKcal(s,bw),0); if(k==="steps"&&v!==""){ h.distanceKm=Math.round((+v)*0.00076*10)/10; h.flights=Math.max(1,Math.round((+v)/820)); h.activeKcal=Math.max(5,Math.round((+v)*(bw*0.0008802))+sessK); try{ const akEl=document.querySelector('input[data-hf="activeKcal"]'); if(akEl&&akEl!==e.target) akEl.value=h.activeKcal; }catch(err){} } if(k==="sleep") todayDaily().sleep=v; if(k==="bodyFat") state.plan.bio=Object.assign(clone(DEFAULT_BIO),state.plan.bio||{},{bodyFat:v}); savePlan(); return; }
   if(state.tab==="library"&&e.target.id==="libq"){ state.lib.q=e.target.value; const r=document.getElementById("libres"); if(r) r.innerHTML=libResults(); else render(); } });
 /* history cards remember whether they are open across re-renders (toggle does not bubble: capture) */
 view.addEventListener("toggle",e=>{ const d=e.target; if(d&&d.dataset&&d.dataset.hid){ if(d.open) state.openHist[d.dataset.hid]=true; else delete state.openHist[d.dataset.hid]; } },true);
-view.addEventListener("keydown",e=>{ if(e.key!=="Enter"||state.profile) return; const id=e.target.id; if(id==="lpin"){ e.preventDefault(); doOpen(); } else if(id==="lname"||id==="lbw"||id==="lnewpin"){ e.preventDefault(); doCreate(); } });
+view.addEventListener("keydown",e=>{ if(e.key!=="Enter") return; const id=e.target.id; if(id==="fitPairCodeInput"){ e.preventDefault(); claimFitnessPairCode(e.target.value||""); return; } if(state.profile) return; if(id==="lpin"){ e.preventDefault(); doOpen(); } else if(id==="lname"||id==="lbw"||id==="lnewpin"){ e.preventDefault(); doCreate(); } });
 document.getElementById("who").addEventListener("click",()=>{ leaveProfile(); });
 document.getElementById("status").addEventListener("click",()=>{ toast(statusText()); if(state.mode==="offline") reconnect(); });
 /* the sticky header's real height (safe area included) feeds the sticky HUD and the desktop tab bar */

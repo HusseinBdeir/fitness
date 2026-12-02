@@ -11,11 +11,12 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'u
 
 // 1. Version parity & <script id="pre">
 assert.ok(html.includes('<script id="pre">'), 'missing <script id="pre">');
-assert.ok(html.includes('manifest.json?v=14.9'), 'index.html missing v=14.9 manifest');
-assert.ok(sw.includes('const CACHE = "ubp-pwa-v14.9"'), 'sw.js missing v=14.9 CACHE');
+assert.ok(html.includes('manifest.json?v=15.0'), 'index.html missing v=15.0 manifest');
+assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.0"'), 'sw.js missing v=15.0 CACHE');
 for (const icon of manifest.icons) {
-  assert.ok(icon.src.includes('?v=14.9'), `manifest icon not bumped to v=14.9: ${icon.src}`);
+  assert.ok(icon.src.includes('?v=15.0'), `manifest icon not bumped to v=15.0: ${icon.src}`);
 }
+assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
 
 // 2. Shortcut URLs & signed binary
 assert.ok(
@@ -59,6 +60,8 @@ const ls = makeStorage({
 const sandbox = {
   console,
   Buffer,
+  setTimeout,
+  clearTimeout,
   TextEncoder,
   TextDecoder,
   btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
@@ -292,6 +295,78 @@ vm.runInContext(scriptBody, ctx);
   assert.ok(html.includes('class="pwa-status-bar-surface"'), 'fitness index.html must include .pwa-status-bar-surface');
   assert.ok(html.includes('.pwa-status-bar-surface{display:none}') || html.includes('.pwa-status-bar-surface { display: none; }') || /\.pwa-status-bar-surface\s*\{\s*display\s*:\s*none/.test(html), 'fitness .pwa-status-bar-surface must default to display: none');
   assert.ok(html.includes('--ios-pwa-top-clear') && html.includes('@supports (-webkit-touch-callout: none)'), 'fitness CSS must gate --ios-pwa-top-clear under @supports (-webkit-touch-callout: none)');
+
+  // Phase 2 checks: local-only operation when unpaired (0 remote calls, workouts preserved), #pair_fitness=, and claimFitnessPairCode -> /pair/totp-claim
+  const fetchCalls = [];
+  const sampleFitKey = 'fit-test-cloud-key-0123456789abcdef01234567';
+  const origWinFetch = sandbox.window.fetch;
+  try {
+    ls.removeItem('ubp.cloud_key');
+    ls.removeItem('ubp.profile');
+    ls.removeItem('ubp.profiles');
+    sandbox.location.hash = '';
+    sandbox.window.fetch = async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      if (String(url).endsWith('/pair/totp-claim')) {
+        const b = JSON.parse(init?.body || '{}');
+        if (b.app === 'fitness' && b.code === '482917') {
+          return { ok: true, status: 200, json: async () => ({ ok: true, method: 'totp', app: 'fitness', fitnessKey: sampleFitKey }) };
+        }
+        return { ok: false, status: 401, json: async () => ({ ok: false, error: 'Bad code' }) };
+      }
+      if (String(url).includes('/store/fitness')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, docs: { 'profiles/hussein': { name: 'Hussein', pinHash: null, created: '2026-01-01T00:00:00.000Z' } } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    };
+    assert.strictEqual(sandbox.getFitnessCloudKey(), '', 'Unpaired browser must start with empty ubp.cloud_key');
+    await sandbox.initStore();
+    assert.strictEqual(fetchCalls.length, 0, 'Unpaired browser must make 0 remote cloud requests on initStore');
+    assert.ok(sandbox.renderLogin().includes('Pair Cloud Sync'), 'Unpaired login view must show Pair Cloud Sync card');
+
+    // Wrong 6-digit code fails cleanly without storing ubp.cloud_key
+    assert.strictEqual(await sandbox.claimFitnessPairCode('000000'), false);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), '');
+
+    // Valid 6-digit Fitness code -> POST /pair/totp-claim { app: "fitness", code } -> sets ubp.cloud_key and attaches cloud
+    assert.strictEqual(await sandbox.claimFitnessPairCode('482-917'), true);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), sampleFitKey);
+    const pairClaimCall = fetchCalls.find((c) => c.url.endsWith('/pair/totp-claim') && JSON.parse(c.init.body).code === '482917');
+    assert.strictEqual(JSON.parse(pairClaimCall.init.body).app, 'fitness');
+    assert.ok(sandbox.renderBackupCard().includes('Cloud Sync: Paired'), 'Backup card must show Cloud Sync: Paired');
+
+    // #migrate= allowlists ubp.cloud_key and #pair_fitness= imports key, handles malformed %ZZ safely, and unpair preserves workouts
+    ls.removeItem('ubp.cloud_key');
+    sandbox.location.hash = `#pair_fitness=${sampleFitKey}`;
+    const pfRes = sandbox.captureAndApplyHashMigration();
+    assert.strictEqual(pfRes.ok, true);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), sampleFitKey);
+    assert.strictEqual(sandbox.location.hash, '', '#pair_fitness= hash must be stripped immediately');
+
+    sandbox.location.hash = '#pair_fitness=%ZZ';
+    const badPfRes = sandbox.captureAndApplyHashMigration();
+    assert.strictEqual(badPfRes.ok, false);
+    assert.strictEqual(badPfRes.reason, 'pair_key');
+    assert.strictEqual(sandbox.location.hash, '', 'malformed #pair_fitness=%ZZ must still strip hash cleanly');
+
+    ls.removeItem('ubp.cloud_key');
+    sandbox.location.hostname = 'fitness.husseinbdeir.workers.dev';
+    sandbox.location.hash = `#migrate=${sandbox.encodeB64uJson({ v: 1, app: 'fitness', ts: Date.now(), kv: { 'ubp.cloud_key': sampleFitKey } })}`;
+    const migKeyRes = sandbox.captureAndApplyHashMigration();
+    assert.strictEqual(migKeyRes.ok, true);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), sampleFitKey, '#migrate= must allowlist ubp.cloud_key');
+
+    // Unpair Cloud Sync action renders on Backup card, clears ubp.cloud_key, reverts mode='local', and preserves local workouts
+    ls.setItem('ubp.hussein.sessions', JSON.stringify([{ id: 'keep1', date: '2026-12-01', session: 'A' }]));
+    vm.runInContext(`state.profile="hussein";state.sessions=lsGet("ubp.hussein.sessions",[]);state.mode="cloud";state.db={_http:true};`, ctx);
+    assert.ok(sandbox.renderBackupCard().includes('data-act="fitunpair"'), 'Backup card must expose Unpair Cloud Sync button');
+    vm.runInContext(`clearFitnessCloudKey();state.db=null;state.mode="local";`, ctx);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), '', 'fitunpair clears ubp.cloud_key');
+    assert.strictEqual(vm.runInContext('state.mode', ctx), 'local', 'fitunpair reverts to local mode');
+    assert.deepStrictEqual(JSON.parse(ls.getItem('ubp.hussein.sessions')).map((s) => s.id), ['keep1'], 'fitunpair must preserve local workouts');
+  } finally {
+    sandbox.window.fetch = origWinFetch;
+  }
 
   console.log('verify_fitness_migration: ALL PASS');
 })().catch((e) => {
