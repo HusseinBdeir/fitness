@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=15.0">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.0">
-<link rel="apple-touch-icon" href="icon-180.png?v=15.0">
+<link rel="manifest" href="manifest.json?v=15.1">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.1">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.1">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1553,6 +1553,7 @@ async function claimFitnessPairCode(rawCode){
       toast((data&&data.error)||"Invalid or expired 6-digit Fitness code");
       return false;
     }
+    stopFitnessPushPair();
     setFitnessCloudKey(data.fitnessKey);
     await connectCloudStoreNow();
     render();
@@ -1564,6 +1565,66 @@ async function claimFitnessPairCode(rawCode){
   }finally{
     fitPairBusy=false;
   }
+}
+let fitPushSess=null;
+function stopFitnessPushPair(){
+  if(fitPushSess){
+    if(fitPushSess.pollTimer) clearTimeout(fitPushSess.pollTimer);
+    if(fitPushSess.tickTimer) clearInterval(fitPushSess.tickTimer);
+  }
+  fitPushSess=null;
+  const box=document.getElementById("fitPushPairBox");
+  if(box){ box.hidden=true; box.innerHTML=""; }
+}
+function updateFitnessPushPairBox(){
+  const box=document.getElementById("fitPushPairBox");
+  if(!box||!fitPushSess) return;
+  const rem=Math.max(0,Math.ceil((fitPushSess.expiresAt-Date.now())/1000));
+  box.hidden=false;
+  box.innerHTML='<div class="row" style="gap:10px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);margin-top:6px"><strong style="font-size:20px;font-variant-numeric:tabular-nums">'+esc(fitPushSess.matchNumber)+'</strong><span class="small" style="flex:1">Tap <b>'+esc(fitPushSess.matchNumber)+'</b> in Authenticator &middot; '+rem+'s</span><button type="button" class="btn sm ghost" data-act="fitpushcancel">Cancel</button></div>';
+}
+async function startFitnessPushPair(){
+  if(typeof window==="undefined"||typeof window.fetch!=="function") return false;
+  stopFitnessPushPair();
+  const baseUrl=_CLOUD_CFG.pairUrl.replace(/\/pair\/totp-claim$/,"");
+  try{
+    const res=await window.fetch(baseUrl+"/pair/push-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({app:"fitness"})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===404||(data&&data.noPushDevice)){
+      const btn=document.querySelector('[data-act="fitpushpair"]'); if(btn) btn.hidden=true;
+      toast((data&&data.error)||"Enable Push in Authenticator Settings or enter a 6-digit code");
+      return false;
+    }
+    if(!res.ok||!data||!data.ok||!data.challengeId){ toast((data&&data.error)||"Could not start phone approval"); return false; }
+    const s={challengeId:String(data.challengeId),claimSecret:String(data.claimSecret||""),matchNumber:String(data.matchNumber||""),expiresAt:Number(data.expiresAt||Date.now()+60000),pollTimer:null,tickTimer:null};
+    fitPushSess=s;
+    updateFitnessPushPairBox();
+    s.tickTimer=setInterval(()=>{ if(fitPushSess!==s) return; updateFitnessPushPairBox(); if(Date.now()>=s.expiresAt){ stopFitnessPushPair(); toast("Phone approval timed out"); } },1000);
+    const pollOnce=async ()=>{
+      if(fitPushSess!==s) return;
+      try{
+        const pr=await window.fetch(baseUrl+"/pair/push-poll",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({app:"fitness",challengeId:s.challengeId,claimSecret:s.claimSecret})});
+        const pj=await pr.json().catch(()=>({}));
+        if(fitPushSess!==s) return;
+        if(pj&&pj.status==="approved"&&isValidFitnessCloudKey(pj.fitnessKey||"")){
+          stopFitnessPushPair();
+          setFitnessCloudKey(pj.fitnessKey);
+          await connectCloudStoreNow();
+          render();
+          toast("Cloud Sync approved on phone");
+          return;
+        }
+        if(pj&&(pj.status==="denied"||pj.status==="expired"||pj.status==="claimed")){
+          stopFitnessPushPair();
+          toast(pj.status==="denied"?"Approval denied on phone":"Phone approval expired");
+          return;
+        }
+      }catch(e){}
+      if(fitPushSess===s&&Date.now()<s.expiresAt) s.pollTimer=setTimeout(pollOnce,1500);
+    };
+    s.pollTimer=setTimeout(pollOnce,1500);
+    return true;
+  }catch(e){ toast("Could not reach relay, check internet connection"); return false; }
 }
 
 async function initStore(){
@@ -3440,7 +3501,8 @@ function renderFitnessPairCard(){
     '<p class="small muted">Enter the 6-digit <strong>Fitness</strong> code from Authenticator (or 10m THEO PC code) to sync sessions &amp; health across devices. Local training logs stay safe on this device.</p>'+
     '<div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="fitPairCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" aria-label="6-digit Fitness pairing code" style="flex:1;min-width:110px;letter-spacing:.14em;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk)">'+
     '<button type="button" class="btn sm sec" data-act="fitpairpaste">Paste</button>'+
-    '<button type="button" class="btn sm" data-act="fitpairsubmit">Pair</button></div></div>';
+    '<button type="button" class="btn sm" data-act="fitpairsubmit">Pair</button>'+
+    '<button type="button" class="btn sm sec" data-act="fitpushpair">Approve on Phone</button></div><div id="fitPushPairBox" hidden></div></div>';
 }
 /* --- Who is training (no profile open) --- */
 function renderLogin(){
@@ -4441,6 +4503,12 @@ view.addEventListener("click",async e=>{ const b=e.target.closest("[data-act]");
   else if(a==="fitpairsubmit"){
     const inp=document.getElementById("fitPairCodeInput");
     await claimFitnessPairCode(inp?inp.value:"");
+  }
+  else if(a==="fitpushpair"){
+    await startFitnessPushPair();
+  }
+  else if(a==="fitpushcancel"){
+    stopFitnessPushPair();
   }
   else if(a==="fitpairpaste"){
     let clip="";

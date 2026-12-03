@@ -11,11 +11,12 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'u
 
 // 1. Version parity & <script id="pre">
 assert.ok(html.includes('<script id="pre">'), 'missing <script id="pre">');
-assert.ok(html.includes('manifest.json?v=15.0'), 'index.html missing v=15.0 manifest');
-assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.0"'), 'sw.js missing v=15.0 CACHE');
+assert.ok(html.includes('manifest.json?v=15.1'), 'index.html missing v=15.1 manifest');
+assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.1"'), 'sw.js missing v=15.1 CACHE');
 for (const icon of manifest.icons) {
-  assert.ok(icon.src.includes('?v=15.0'), `manifest icon not bumped to v=15.0: ${icon.src}`);
+  assert.ok(icon.src.includes('?v=15.1'), `manifest icon not bumped to v=15.1: ${icon.src}`);
 }
+assert.ok(html.includes('data-act="fitpushpair"') && html.includes('/pair/push-start'), 'fitness missing Phase 5 number-match push pairing UI');
 assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
 
 // 2. Shortcut URLs & signed binary
