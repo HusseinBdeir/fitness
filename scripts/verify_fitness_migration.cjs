@@ -8,13 +8,15 @@ const ROOT = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+const SW_VER = (sw.match(/const CACHE = "ubp-pwa-v(\d+\.\d+\.\d+)"/) || [])[1] || '';
+assert.ok(SW_VER, 'sw.js CACHE must be ubp-pwa-v<MAJOR.MINOR.PATCH>');
 
 // 1. Version parity & <script id="pre">
 assert.ok(html.includes('<script id="pre">'), 'missing <script id="pre">');
-assert.ok(html.includes('manifest.json?v=15.2'), 'index.html missing v=15.2 manifest');
-assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.2"'), 'sw.js missing v=15.2 CACHE');
+assert.ok(html.includes(`manifest.json?v=${SW_VER}`), `index.html missing v=${SW_VER} manifest`);
+assert.ok(sw.includes(`const CACHE = "ubp-pwa-v${SW_VER}"`), `sw.js missing v=${SW_VER} CACHE`);
 for (const icon of manifest.icons) {
-  assert.ok(icon.src.includes('?v=15.2'), `manifest icon not bumped to v=15.2: ${icon.src}`);
+  assert.ok(icon.src.includes(`?v=${SW_VER}`), `manifest icon not bumped to v=${SW_VER}: ${icon.src}`);
 }
 assert.ok(html.includes('data-act="fitpushpair"') && html.includes('/pair/push-start'), 'fitness missing Phase 5 number-match push pairing UI');
 assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
