@@ -8,15 +8,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=15.1">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.1">
-<link rel="apple-touch-icon" href="icon-180.png?v=15.1">
+<link rel="manifest" href="manifest.json?v=15.2">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.2">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.2">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap"></noscript>
-<script id="pre">(function(){try{var d=document.documentElement;var t=JSON.parse(localStorage.getItem("ubp.theme")||"null");if(t==="dark"||t==="light"){d.setAttribute("data-theme",t);}if((window.navigator&&window.navigator.standalone)||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)){d.classList.add("ios-standalone");}}catch(e){}})();</script>
+<script id="pre">(function(){try{var d=document.documentElement;var t=JSON.parse(localStorage.getItem("ubp.theme")||"null");if(t==="dark"||t==="light"){d.setAttribute("data-theme",t);}if((window.navigator&&window.navigator.standalone)||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)){d.classList.add("ios-standalone");}var ck=(localStorage.getItem("ubp.cloud_key")||"").trim();if(!/^#migrate=/.test(location.hash||"")&&ck.length<16){d.classList.add("auth-unpaired-boot");}}catch(e){}})();</script>
 <style>
 /* Layout: phone-first single column, bottom tab bar; widens to a 720px column on desktop with the tab bar moving to the top. */
 :root{
@@ -380,11 +380,37 @@ body.hasrest .toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
   @media (min-width:744px){html.ios-standalone{--ios-pwa-top-clear:calc(max(env(safe-area-inset-top,0px),24px) + 20px)}}
   @media (orientation:landscape) and (max-height:499px){html.ios-standalone{--ios-pwa-top-clear:calc(env(safe-area-inset-top,0px) + 8px)}}
   html.ios-standalone header.top{padding-top:var(--ios-pwa-top-clear);background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  html.ios-standalone .auth-gate{height:100vh!important;min-height:100vh!important;bottom:auto!important;padding-top:var(--ios-pwa-top-clear);backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
+html.auth-unpaired-boot header.top,html.auth-unpaired-boot main#view,html.auth-unpaired-boot nav.tabs{display:none!important}
+html.auth-unpaired-boot #fitnessAuthGate{display:flex!important}
+.auth-gate{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 18px) max(16px,env(safe-area-inset-right,16px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(16px,env(safe-area-inset-left,16px));background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.auth-gate[hidden]{display:none!important}
+.auth-gate-card{width:min(100%,420px);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:12px}
+.auth-gate-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.auth-gate-input{flex:1 1 130px;min-width:0;font-size:16px!important;height:42px;text-align:center;letter-spacing:.2em;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--sunk);padding:0 10px}
+.auth-gate-err{padding:8px 10px;border-radius:8px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;font-weight:600}
 </style>
 </head>
 <body>
 <div class="pwa-status-bar-surface" aria-hidden="true"></div>
+<div id="fitnessAuthGate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="fitnessAuthTitle" hidden>
+  <div class="auth-gate-card">
+    <div>
+      <small style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)">Upper Body Programme</small>
+      <h1 id="fitnessAuthTitle" style="font-size:24px;margin-top:2px">Pair Fitness</h1>
+    </div>
+    <p class="small" style="color:var(--muted);line-height:1.45">Open <strong>Authenticator</strong> to enter your 6-digit <strong>Fitness</strong> code or tap <strong>Approve on Phone</strong> before first use.</p>
+    <div id="fitGateError" class="auth-gate-err" hidden></div>
+    <div class="auth-gate-row">
+      <input type="text" id="fitGateCodeInput" class="auth-gate-input" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="000 000" aria-label="6-digit Authenticator code for Fitness">
+      <button type="button" class="btn sm ghost" id="fitGatePasteBtn">Paste</button>
+      <button type="button" class="btn sm" id="fitGateSubmitBtn">Connect</button>
+    </div>
+    <button type="button" class="btn sm ghost" id="fitGatePushBtn" style="width:100%">Approve on Phone</button>
+    <div id="fitGatePushBox" hidden></div>
+  </div>
+</div>
 <header class="top"><div class="in">
   <div class="brand"><small id="brandline">Two sessions a week, every week</small><h1 class="ttl">Upper Body Programme</h1></div>
   <div class="row" style="gap:8px;flex-wrap:nowrap"><div class="status" id="status"><i></i><span>Connecting</span></div><button class="btn sm ghost notif-btn" id="notifbtn" title="Notifications &amp; Action Reminders" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="push-count-badge" id="notifbadge" hidden>0</span></button><button class="btn sm ghost" id="themetog" title="Light / dark" aria-label="Toggle light or dark theme">&#9790;</button><button class="btn sm ghost" id="who" hidden title="Switch person">Switch</button></div>
@@ -1313,6 +1339,9 @@ function captureAndApplyHashMigration(){
       if(window.history && window.history.replaceState) window.history.replaceState(null,"",location.pathname+location.search);
       else location.hash="";
     }catch(e){}
+    if(!getFitnessCloudKey()){
+      return {ok:false,reason:"unpaired_gate"};
+    }
     if(isValidFitnessCloudKey(rawPairKey)){
       setFitnessCloudKey(rawPairKey);
       return {ok:true,paired:true,importedKeys:[FITNESS_CLOUD_KEY_LS]};
@@ -1532,35 +1561,76 @@ async function connectCloudStoreNow(){
   return true;
 }
 
+function setFitnessGateError(msg){
+  const el=typeof document!=="undefined"?document.getElementById("fitGateError"):null;
+  if(!el) return;
+  if(msg){ el.textContent=msg; el.hidden=false; }
+  else { el.textContent=""; el.hidden=true; }
+}
+function syncFitnessAuthGate(){
+  if(typeof document==="undefined") return;
+  const paired=isValidFitnessCloudKey(getFitnessCloudKey());
+  try{ document.documentElement.classList.toggle("auth-unpaired-boot",!paired); }catch(e){}
+  const gate=document.getElementById("fitnessAuthGate");
+  if(gate) gate.hidden=paired;
+}
+function consumeFitnessAuthLaunchCode(triggerClaim){
+  if(typeof location==="undefined") return "";
+  const h=String(location.hash||"");
+  const m=h.match(/(?:^#|&)auth_code=(\d{6})(?:&|$)/i);
+  if(!m) return "";
+  try{
+    const stripped=h.replace(/^#/,"").split("&").filter(p=>p&&!/^auth_code=/i.test(p)&&!/^auth_email=/i.test(p)).join("&");
+    const cleanUrl=location.pathname+(location.search||"")+(stripped?"#"+stripped:"");
+    if(typeof history!=="undefined"&&history.replaceState) history.replaceState(null,"",cleanUrl);
+    else location.hash=stripped?"#"+stripped:"";
+  }catch(e){}
+  const code=m[1];
+  if(triggerClaim&&!getFitnessCloudKey()){
+    const inp=typeof document!=="undefined"?document.getElementById("fitGateCodeInput"):null;
+    if(inp) inp.value=code;
+    claimFitnessPairCode(code);
+  }
+  return code;
+}
+
 let fitPairBusy=false;
 async function claimFitnessPairCode(rawCode){
   if(fitPairBusy) return false;
   const digits=String(rawCode||"").replace(/\D+/g,"");
   if(digits.length!==6){
-    toast("Enter the 6-digit Fitness code from Authenticator");
+    const msg="Enter the 6-digit Fitness code from Authenticator";
+    setFitnessGateError(msg);
+    toast(msg);
     return false;
   }
   if(typeof window==="undefined"||typeof window.fetch!=="function") return false;
   fitPairBusy=true;
+  setFitnessGateError("");
   try{
     const res=await window.fetch(_CLOUD_CFG.pairUrl,{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({app:"fitness",code:digits})
+      body:JSON.stringify({app:"fitness",code:digits,strictTotp:true})
     });
     const data=await res.json().catch(()=>({}));
     if(!res.ok||!data||!data.ok||!isValidFitnessCloudKey(data.fitnessKey||"")){
-      toast((data&&data.error)||"Invalid or expired 6-digit Fitness code");
+      const msg=(data&&data.error)||"Invalid or expired 6-digit Fitness code";
+      setFitnessGateError(msg);
+      toast(msg);
       return false;
     }
     stopFitnessPushPair();
     setFitnessCloudKey(data.fitnessKey);
+    syncFitnessAuthGate();
     await connectCloudStoreNow();
     render();
     toast("Cloud Sync paired via Authenticator");
     return true;
   }catch(e){
-    toast("Could not reach relay — check internet connection");
+    const msg="Could not reach relay — check internet connection";
+    setFitnessGateError(msg);
+    toast(msg);
     return false;
   }finally{
     fitPairBusy=false;
@@ -1573,33 +1643,50 @@ function stopFitnessPushPair(){
     if(fitPushSess.tickTimer) clearInterval(fitPushSess.tickTimer);
   }
   fitPushSess=null;
-  const box=document.getElementById("fitPushPairBox");
-  if(box){ box.hidden=true; box.innerHTML=""; }
+  for(const id of ["fitPushPairBox","fitGatePushBox"]){
+    const box=typeof document!=="undefined"?document.getElementById(id):null;
+    if(box){ box.hidden=true; box.innerHTML=""; }
+  }
 }
 function updateFitnessPushPairBox(){
-  const box=document.getElementById("fitPushPairBox");
-  if(!box||!fitPushSess) return;
+  if(!fitPushSess||typeof document==="undefined") return;
   const rem=Math.max(0,Math.ceil((fitPushSess.expiresAt-Date.now())/1000));
-  box.hidden=false;
-  box.innerHTML='<div class="row" style="gap:10px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);margin-top:6px"><strong style="font-size:20px;font-variant-numeric:tabular-nums">'+esc(fitPushSess.matchNumber)+'</strong><span class="small" style="flex:1">Tap <b>'+esc(fitPushSess.matchNumber)+'</b> in Authenticator &middot; '+rem+'s</span><button type="button" class="btn sm ghost" data-act="fitpushcancel">Cancel</button></div>';
+  const html='<div class="row" style="gap:10px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);margin-top:6px"><strong style="font-size:20px;font-variant-numeric:tabular-nums">'+esc(fitPushSess.matchNumber)+'</strong><span class="small" style="flex:1">Tap <b>'+esc(fitPushSess.matchNumber)+'</b> in Authenticator &middot; '+rem+'s</span><button type="button" class="btn sm ghost" data-act="fitpushcancel">Cancel</button></div>';
+  for(const id of ["fitPushPairBox","fitGatePushBox"]){
+    const box=document.getElementById(id);
+    if(!box) continue;
+    box.hidden=false;
+    box.innerHTML=html;
+    const cancelBtn=box.querySelector('[data-act="fitpushcancel"]');
+    if(cancelBtn) cancelBtn.onclick=()=>stopFitnessPushPair();
+  }
 }
 async function startFitnessPushPair(){
   if(typeof window==="undefined"||typeof window.fetch!=="function") return false;
   stopFitnessPushPair();
+  setFitnessGateError("");
   const baseUrl=_CLOUD_CFG.pairUrl.replace(/\/pair\/totp-claim$/,"");
   try{
     const res=await window.fetch(baseUrl+"/pair/push-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({app:"fitness"})});
     const data=await res.json().catch(()=>({}));
     if(res.status===404||(data&&data.noPushDevice)){
       const btn=document.querySelector('[data-act="fitpushpair"]'); if(btn) btn.hidden=true;
-      toast((data&&data.error)||"Enable Push in Authenticator Settings or enter a 6-digit code");
+      const gBtn=document.getElementById("fitGatePushBtn"); if(gBtn) gBtn.hidden=true;
+      const msg=(data&&data.error)||"Enable Push in Authenticator Settings or enter a 6-digit code";
+      setFitnessGateError(msg);
+      toast(msg);
       return false;
     }
-    if(!res.ok||!data||!data.ok||!data.challengeId){ toast((data&&data.error)||"Could not start phone approval"); return false; }
+    if(!res.ok||!data||!data.ok||!data.challengeId){
+      const msg=(data&&data.error)||"Could not start phone approval";
+      setFitnessGateError(msg);
+      toast(msg);
+      return false;
+    }
     const s={challengeId:String(data.challengeId),claimSecret:String(data.claimSecret||""),matchNumber:String(data.matchNumber||""),expiresAt:Number(data.expiresAt||Date.now()+60000),pollTimer:null,tickTimer:null};
     fitPushSess=s;
     updateFitnessPushPairBox();
-    s.tickTimer=setInterval(()=>{ if(fitPushSess!==s) return; updateFitnessPushPairBox(); if(Date.now()>=s.expiresAt){ stopFitnessPushPair(); toast("Phone approval timed out"); } },1000);
+    s.tickTimer=setInterval(()=>{ if(fitPushSess!==s) return; updateFitnessPushPairBox(); if(Date.now()>=s.expiresAt){ stopFitnessPushPair(); setFitnessGateError("Phone approval timed out"); toast("Phone approval timed out"); } },1000);
     const pollOnce=async ()=>{
       if(fitPushSess!==s) return;
       try{
@@ -1609,6 +1696,7 @@ async function startFitnessPushPair(){
         if(pj&&pj.status==="approved"&&isValidFitnessCloudKey(pj.fitnessKey||"")){
           stopFitnessPushPair();
           setFitnessCloudKey(pj.fitnessKey);
+          syncFitnessAuthGate();
           await connectCloudStoreNow();
           render();
           toast("Cloud Sync approved on phone");
@@ -1616,7 +1704,9 @@ async function startFitnessPushPair(){
         }
         if(pj&&(pj.status==="denied"||pj.status==="expired"||pj.status==="claimed")){
           stopFitnessPushPair();
-          toast(pj.status==="denied"?"Approval denied on phone":"Phone approval expired");
+          const msg=pj.status==="denied"?"Approval denied on phone":"Phone approval expired";
+          setFitnessGateError(msg);
+          toast(msg);
           return;
         }
       }catch(e){}
@@ -1629,6 +1719,7 @@ async function startFitnessPushPair(){
 
 async function initStore(){
   const migRes=captureAndApplyHashMigration();
+  syncFitnessAuthGate();
   captureUrlHealthParams();
   state.profiles=(lsGet(LS.profiles)||[]).filter(p=>p&&p.id); let open=ssGet(SS.open); const last=lsGet(LS.profile);
   if(!open&&(migRes&&migRes.ok||lsGet("ubp.pending_hsync")||lsGet("ubp.pending_sc_missing"))){ const defPid=last||"hussein"; const pr=state.profiles.find(x=>x.id===defPid); if(pr ? !pr.pinHash : !state.profiles.length){ open=defPid; ssSet(SS.open,open); } }
@@ -4529,6 +4620,7 @@ view.addEventListener("click",async e=>{ const b=e.target.closest("[data-act]");
     state.db=null;
     state.mode="local";
     setStatus();
+    syncFitnessAuthGate();
     render();
     toast("Cloud Sync unpaired (local workouts preserved)");
   }
@@ -4687,7 +4779,42 @@ if(typeof window!=="undefined"&&window.navigator&&"serviceWorker" in window.navi
   window.navigator.serviceWorker.addEventListener("message",e=>{ const m=e&&e.data; if(!m) return; if(m.notifCheckedId) markFitnessNotifChecked(m.notifCheckedId); if(m.type==="ubp-nav"&&m.tab&&state.profile) goTab(m.tab); else if(m.type==="ubp-push"&&m.payload&&m.payload.title){ recordFitnessNotif(m.payload); playGymChime(); toast(m.payload.title+(m.payload.body?": "+String(m.payload.body).slice(0,90):"")); } });
 }
 
-initStore();
+if(typeof document!=="undefined"){
+  const fgInp=document.getElementById("fitGateCodeInput");
+  const fgSubmit=document.getElementById("fitGateSubmitBtn");
+  const fgPaste=document.getElementById("fitGatePasteBtn");
+  const fgPush=document.getElementById("fitGatePushBtn");
+  if(fgInp){
+    fgInp.addEventListener("input",e=>{ const v=String(e.target.value||"").trim(), d=v.replace(/\D+/g,""); if(d.length===6&&/^[\d\s-]+$/.test(v)) claimFitnessPairCode(d); });
+    fgInp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); claimFitnessPairCode(fgInp.value||""); } });
+  }
+  if(fgSubmit) fgSubmit.addEventListener("click",()=>{ claimFitnessPairCode(fgInp?fgInp.value:""); });
+  if(fgPaste) fgPaste.addEventListener("click",async ()=>{
+    let clip="";
+    try{ if(navigator.clipboard&&navigator.clipboard.readText) clip=String(await navigator.clipboard.readText()||"").trim(); }catch(e){}
+    const digits=clip.replace(/\D+/g,"");
+    if(digits.length===6&&/^[\d\s-]+$/.test(clip)){
+      if(fgInp) fgInp.value=digits;
+      await claimFitnessPairCode(digits);
+    }else{
+      if(fgInp&&fgInp.focus) fgInp.focus();
+      setFitnessGateError(clip?"Clipboard does not contain a 6-digit code":"Paste your 6-digit Fitness code from Authenticator");
+    }
+  });
+  if(fgPush) fgPush.addEventListener("click",()=>{ startFitnessPushPair(); });
+}
+if(typeof window!=="undefined"&&window.addEventListener){
+  window.addEventListener("hashchange",()=>{ consumeFitnessAuthLaunchCode(true); });
+}
+const bootFitLaunchCode=consumeFitnessAuthLaunchCode(false);
+syncFitnessAuthGate();
+if(bootFitLaunchCode&&!getFitnessCloudKey()){
+  const fgInp=typeof document!=="undefined"?document.getElementById("fitGateCodeInput"):null;
+  if(fgInp) fgInp.value=bootFitLaunchCode;
+  claimFitnessPairCode(bootFitLaunchCode).then(()=>initStore());
+}else{
+  initStore();
+}
 </script>
 </body>
 </html>
