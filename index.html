@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=15.4">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.4">
-<link rel="apple-touch-icon" href="icon-180.png?v=15.4">
+<link rel="manifest" href="manifest.json?v=15.4.1">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.4.1">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.4.1">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +42,8 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+/* iOS double-tap zoom guard (PWA.md § 3.14): on every element, WebKit restarts touch-action at each scroll container */
+*{touch-action:manipulation}
 [hidden]{display:none!important}
 html,body{min-height:100%;overscroll-behavior-y:contain}
 html.notif-open,body.notif-open{overflow:hidden!important;overscroll-behavior:none!important}

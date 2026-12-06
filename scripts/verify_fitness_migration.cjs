@@ -11,11 +11,14 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'u
 
 // 1. Version parity & <script id="pre">
 assert.ok(html.includes('<script id="pre">'), 'missing <script id="pre">');
-assert.ok(html.includes('manifest.json?v=15.4'), 'index.html missing v=15.4 manifest');
-assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.4"'), 'sw.js missing v=15.4 CACHE');
+const SW_VER = (sw.match(/const CACHE = "ubp-pwa-v(\d+\.\d+\.\d+)"/) || [])[1];
+assert.ok(SW_VER, 'sw.js CACHE must be ubp-pwa-v<MAJOR.MINOR.PATCH> (bump with memory/Admin/pwa-version.py)');
+assert.ok(html.includes(`manifest.json?v=${SW_VER}"`), `index.html missing v=${SW_VER} manifest`);
 for (const icon of manifest.icons) {
-  assert.ok(icon.src.includes('?v=15.4'), `manifest icon not bumped to v=15.4: ${icon.src}`);
+  assert.ok(icon.src.endsWith(`?v=${SW_VER}`), `manifest icon not bumped to v=${SW_VER}: ${icon.src}`);
 }
+// iOS double-tap zoom guard (PWA.md § 3.14): on every element, so quick repeated keypad taps never zoom.
+assert.ok(html.includes('*{touch-action:manipulation}'), 'index.html must carry the iOS double-tap zoom guard *{touch-action:manipulation}');
 assert.ok(html.includes('data-act="fitpushpair"') && html.includes('/pair/push-start'), 'fitness missing Phase 5 number-match push pairing UI');
 assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
 
