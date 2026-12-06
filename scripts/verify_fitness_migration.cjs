@@ -11,10 +11,10 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'u
 
 // 1. Version parity & <script id="pre">
 assert.ok(html.includes('<script id="pre">'), 'missing <script id="pre">');
-assert.ok(html.includes('manifest.json?v=15.3'), 'index.html missing v=15.3 manifest');
-assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.3"'), 'sw.js missing v=15.3 CACHE');
+assert.ok(html.includes('manifest.json?v=15.4'), 'index.html missing v=15.4 manifest');
+assert.ok(sw.includes('const CACHE = "ubp-pwa-v15.4"'), 'sw.js missing v=15.4 CACHE');
 for (const icon of manifest.icons) {
-  assert.ok(icon.src.includes('?v=15.3'), `manifest icon not bumped to v=15.3: ${icon.src}`);
+  assert.ok(icon.src.includes('?v=15.4'), `manifest icon not bumped to v=15.4: ${icon.src}`);
 }
 assert.ok(html.includes('data-act="fitpushpair"') && html.includes('/pair/push-start'), 'fitness missing Phase 5 number-match push pairing UI');
 assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
@@ -421,6 +421,13 @@ vm.runInContext(scriptBody, ctx);
     assert.strictEqual(sandbox.getFitnessCloudKey(), '', 'fitunpair clears ubp.cloud_key');
     assert.strictEqual(vm.runInContext('state.mode', ctx), 'local', 'fitunpair reverts to local mode');
     assert.deepStrictEqual(JSON.parse(ls.getItem('ubp.hussein.sessions')).map((s) => s.id), ['keep1'], 'fitunpair must preserve local workouts');
+    // Scoped bt1.fitness.* key acceptance & 401 revocation lockout
+    const btFitKey = `bt1.fitness.2.1700000000.1800000000.${'f'.repeat(64)}`;
+    assert.strictEqual(sandbox.isValidFitnessCloudKey(btFitKey), true, 'isValidFitnessCloudKey must accept bt1.fitness.* tokens');
+    sandbox.setFitnessCloudKey(btFitKey);
+    assert.strictEqual(sandbox.getFitnessCloudKey(), btFitKey);
+    sandbox.handleFitnessAuthRevoked('Revoked in test');
+    assert.strictEqual(sandbox.getFitnessCloudKey(), '', 'handleFitnessAuthRevoked must clear ubp.cloud_key');
   } finally {
     sandbox.window.fetch = origWinFetch;
   }

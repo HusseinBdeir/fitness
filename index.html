@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=15.3">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.3">
-<link rel="apple-touch-icon" href="icon-180.png?v=15.3">
+<link rel="manifest" href="manifest.json?v=15.4">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.4">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.4">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -777,7 +777,15 @@ async function callCloudPush(body){
   const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
   if(!url||!key) return null;
   const res=await window.fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(Object.assign({key},body))});
-  if(!res.ok) throw new Error("HTTP "+res.status);
+  if(!res.ok){
+    if(res.status===401){
+      const errJ=await res.clone().json().catch(()=>({}));
+      if((errJ&&errJ.code==="browser_trust_revoked")||String(key||"").startsWith("bt1.")){
+        handleFitnessAuthRevoked(errJ&&errJ.error);
+      }
+    }
+    throw new Error("HTTP "+res.status);
+  }
   return await res.json();
 }
 function swLocalNotif(payload){
@@ -1040,7 +1048,7 @@ async function sendTestPush(isWelcome){
       if(!isWelcome) toast("Notification displayed.");
     }
   }catch(e){
-    if(!isWelcome) toast("Offline fallback notification shown.");
+    if(!isWelcome && getFitnessCloudKey()) toast("Offline fallback notification shown.");
   }
 }
 async function scheduleTimerPush(sec, title, body, tag){
@@ -1234,12 +1242,24 @@ function setFitnessCloudKey(k){
 function clearFitnessCloudKey(){
   try{ localStorage.removeItem(FITNESS_CLOUD_KEY_LS); }catch(e){}
 }
+let _fitAuthRevokeToastAt=0;
+function handleFitnessAuthRevoked(reason){
+  const hadKey=Boolean(getFitnessCloudKey());
+  clearFitnessCloudKey();
+  syncFitnessAuthGate();
+  if(hadKey||Date.now()-_fitAuthRevokeToastAt>3000){
+    _fitAuthRevokeToastAt=Date.now();
+    toast(reason||"Session revoked — enter your Authenticator code to reconnect");
+  }
+}
 function mirrorToHttpCloud(patch){
   if(typeof window==="undefined"||typeof window.fetch!=="function"||!patch||!Object.keys(patch).length) return;
   try{
     const url=getFitnessCloudUrl(), key=getFitnessCloudKey();
     if(!url||!key) return;
-    window.fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({key,op:"patch",patch})}).catch(()=>{});
+    window.fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({key,op:"patch",patch})})
+      .then(async r=>{ if(r&&r.status===401){ const j=await r.clone().json().catch(()=>({})); if((j&&j.code==="browser_trust_revoked")||String(key||"").startsWith("bt1.")) handleFitnessAuthRevoked(); } })
+      .catch(()=>{});
   }catch(e){}
 }
 function createHttpDb(){
@@ -1273,6 +1293,10 @@ function createHttpDb(){
     const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(Object.assign({key},body))};
     try{ if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout) opt.signal=AbortSignal.timeout(20000); }catch(e){}
     const res=await window.fetch(url,opt);
+    if(res.status===401){
+      const errJ=await res.clone().json().catch(()=>({}));
+      if((errJ&&errJ.code==="browser_trust_revoked")||String(key||"").startsWith("bt1.")) handleFitnessAuthRevoked();
+    }
     if(!res.ok) throw new Error("HTTP "+res.status);
     const j=await res.json();
     if(!j||!j.ok) throw new Error(j&&j.error||"sync error");
