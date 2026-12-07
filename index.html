@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<link rel="manifest" href="manifest.json?v=15.4.1">
-<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.4.1">
-<link rel="apple-touch-icon" href="icon-180.png?v=15.4.1">
+<link rel="manifest" href="manifest.json?v=15.4.2">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=15.4.2">
+<link rel="apple-touch-icon" href="icon-180.png?v=15.4.2">
 <title>Upper Body Programme</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@
 /* iOS double-tap zoom guard (PWA.md § 3.14): on every element, WebKit restarts touch-action at each scroll container */
 *{touch-action:manipulation}
 [hidden]{display:none!important}
-html,body{min-height:100%;overscroll-behavior-y:contain}
+html,body{min-height:100%;overscroll-behavior:none}
 html.notif-open,body.notif-open{overflow:hidden!important;overscroll-behavior:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -168,7 +168,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .hcard table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums}
 .hcard td,.hcard th{padding:4px 6px;text-align:left;border-top:1px solid var(--line)}
 .hcard th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-top:0}
-.tscroll{overflow-x:auto}
+.tscroll{overflow-x:auto;overscroll-behavior-x:contain}
 .spark{position:relative}
 .spark svg{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
 .weekedit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -267,7 +267,7 @@ body.hasrest .toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 .std-row:first-child{border-top:0;padding-top:0}
 .victory{border:2px solid var(--good);background:linear-gradient(135deg,var(--good-soft),var(--surface) 75%);border-radius:var(--r);padding:16px}
 .mob-box{background:var(--sunk);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.ex-nav-pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.ex-nav-pills{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px}
 .ex-nav-pills button{background:var(--sunk);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
 .ex-nav-pills button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .ex-nav-pills button.done{background:var(--good-soft);border-color:var(--good);color:var(--good)}
@@ -319,7 +319,7 @@ body.hasrest .toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 .sc-cta{background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .sc-cta.synced{border-color:var(--good)}
 .sc-setup{border-top:1px solid var(--line);padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:8px}
-.subnav{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.subnav{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
 .subnav button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer;min-height:34px}
 .subnav button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}

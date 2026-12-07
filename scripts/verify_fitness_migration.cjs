@@ -19,6 +19,7 @@ for (const icon of manifest.icons) {
 }
 // iOS double-tap zoom guard (PWA.md § 3.14): on every element, so quick repeated keypad taps never zoom.
 assert.ok(html.includes('*{touch-action:manipulation}'), 'index.html must carry the iOS double-tap zoom guard *{touch-action:manipulation}');
+assert.ok(html.includes('html,body{min-height:100%;overscroll-behavior:none}'), 'index.html must carry html,body overscroll-behavior:none');
 assert.ok(html.includes('data-act="fitpushpair"') && html.includes('/pair/push-start'), 'fitness missing Phase 5 number-match push pairing UI');
 assert.ok(!/_CLOUD_CFG[^}]*\bk\s*:/s.test(html), 'Public fitness/index.html must NOT bake any secret cloud key _CLOUD_CFG.k');
 
