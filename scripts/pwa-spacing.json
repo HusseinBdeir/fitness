@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "app": "fitness",
+  "start": "./",
+  "now": "2026-12-19T10:00:00+02:00",
+  "mocks": [{
+    "url": "https://theo-edge-relay.husseinbdeir.workers.dev/store/fitness",
+    "json": { "ok": true, "docs": { "profiles/demo": { "name": "Demo", "pinHash": null } } }
+  }],
+  "localStorage": {
+    "ubp.cloud_key": "synthetic-local-only",
+    "ubp.profiles": "[{\"id\":\"demo\",\"name\":\"Demo\",\"local\":true}]",
+    "ubp.installhint": "true"
+  },
+  "sessionStorage": { "ubp.open": "\"demo\"" },
+  "themes": {
+    "light": { "localStorage": { "ubp.theme": "\"light\"" } },
+    "dark": { "localStorage": { "ubp.theme": "\"dark\"" } }
+  },
+  "screens": [
+    {
+      "id": "library",
+      "kind": "long",
+      "steps": [{"click":"nav [data-tab=library]"},{"wait":"#libres .lib-card"}],
+      "scroller": "page",
+      "header": "header.top",
+      "last": "#libres > .lib-card:last-child",
+      "blocking": ["nav.tabs"],
+      "controls": "header.top button, #status, nav.tabs button, #libres > .lib-card:last-child .vid, #libres > .lib-card:last-child [data-act=libcoach]"
+    },
+    {
+      "id": "session",
+      "kind": "long",
+      "steps": [{"click":"nav [data-tab=log]"},{"click":"[data-act=start][data-s=A]"},{"wait":"[data-act=save]"}],
+      "scroller": "page",
+      "header": "header.top",
+      "last": "#view > .card:last-child",
+      "blocking": ["nav.tabs"],
+      "controls": "header.top button, #status, nav.tabs button, [data-act=save], [data-act=cancel]"
+    },
+    {
+      "id": "rest",
+      "kind": "overlay",
+      "steps": [{"click":"nav [data-tab=log]"},{"click":"[data-act=start][data-s=A]"},{"click":"#exlist [data-act=reststart]"},{"wait":"#restbar .rt-time"}],
+      "scroller": "page",
+      "header": "header.top",
+      "last": "#view > .card:last-child",
+      "blocking": ["nav.tabs", "#restbar"],
+      "controls": "header.top button, #status, nav.tabs button, #restbar button, [data-act=save], [data-act=cancel]"
+    },
+    {
+      "id": "picker",
+      "kind": "short",
+      "steps": [{"click":"#who"},{"wait":"[data-act=addyes]"}],
+      "scroller": "page",
+      "header": "header.top",
+      "last": "#view > .card:last-child",
+      "blocking": [],
+      "controls": "#themetog, #notifbtn, #status, .person, [data-act=addyes]"
+    },
+    {
+      "id": "notifications",
+      "kind": "sheet",
+      "steps": [
+        {"eval":"localStorage.setItem('ubp.demo.notifs',JSON.stringify(Array.from({length:20},(_,i)=>({id:'sample-'+i,title:'Workout '+(i+1),body:'Test reminder',ts:Date.now()-i*60000}))))"},
+        {"click":"#notifbtn"},{"wait":".notif-item"}
+      ],
+      "scroller": ".notif-list",
+      "header": null,
+      "noHeader": "The modal covers the page header. Close is in its own title row.",
+      "last": ".notif-list > .notif-item:last-child",
+      "blocking": [".notif-foot"],
+      "controls": ".notif-head button, .notif-foot button"
+    }
+  ]
+}
